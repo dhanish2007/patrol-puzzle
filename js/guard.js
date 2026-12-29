@@ -21,6 +21,7 @@ class Guard {
     this.visionAngle = options.visionAngle || Math.PI / 3; // 60° cone
     this.visionRays = 28;
     this.isAlerted = false;
+    this.rerouteTimer = 0; // brief indicator when a guard is blocked and reverses route
 
     if (waypoints.length > 1) {
       this.angle = Math.atan2(waypoints[1].y - waypoints[0].y, waypoints[1].x - waypoints[0].x);
@@ -100,6 +101,42 @@ class Guard {
     return rects;
   }
 
+  getSolidRects(levelMap) {
+    const rects = [...levelMap.walls, ...levelMap.cover, ...levelMap.movableCrates];
+    for (const door of levelMap.doors) {
+      if (!door.isOpen) {
+        rects.push(door);
+      }
+    }
+    for (const barrier of levelMap.barriers) {
+      if (!barrier.isOpen) {
+        rects.push(barrier);
+      }
+    }
+    return rects;
+  }
+
+  circleIntersectsRect(cx, cy, r, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy < r * r;
+  }
+
+  reverseRoute() {
+    this.direction *= -1;
+    const count = this.waypoints.length;
+    if (count >= 2) {
+      this.waypointIndex = (this.waypointIndex + this.direction + count) % count;
+      const next = this.waypoints[this.waypointIndex];
+      this.targetAngle = Math.atan2(next.y - this.y, next.x - this.x);
+    }
+    this.waitTimer = 0.5;
+    this.rerouteTimer = 1.4;
+    this.isMoving = false;
+  }
+
   castRay(rayAngle, maxDist, occluders) {
     const dx = Math.cos(rayAngle);
     const dy = Math.sin(rayAngle);
@@ -151,6 +188,10 @@ class Guard {
   }
 
   update(dt, player, levelMap) {
+    if (this.rerouteTimer > 0) {
+      this.rerouteTimer = Math.max(0, this.rerouteTimer - dt);
+    }
+
     if (!this.waypoints || this.waypoints.length < 2) {
       this.isMoving = false;
     } else if (this.waitTimer > 0) {
@@ -175,9 +216,23 @@ class Guard {
         this.rotateTowardTarget(dt);
 
         const step = Math.min(this.speed * dt, dist);
-        this.x += (dx / dist) * step;
-        this.y += (dy / dist) * step;
-        this.walkTime += dt * 8;
+        const nextX = this.x + (dx / dist) * step;
+        const nextY = this.y + (dy / dist) * step;
+
+        // If a crate, closed door, or barrier blocks the guard's path, reverse route
+        const blocked =
+          levelMap &&
+          this.getSolidRects(levelMap).some((rect) =>
+            this.circleIntersectsRect(nextX, nextY, this.radius, rect)
+          );
+
+        if (blocked) {
+          this.reverseRoute();
+        } else {
+          this.x = nextX;
+          this.y = nextY;
+          this.walkTime += dt * 8;
+        }
       }
     }
 
@@ -259,5 +314,16 @@ class Guard {
     ctx.fill();
 
     ctx.restore();
+
+    // Reroute / blocked indicator
+    if (this.rerouteTimer > 0 && !this.isAlerted) {
+      ctx.save();
+      ctx.fillStyle = '#f5c542';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('?', this.x, this.y - this.radius - 6);
+      ctx.restore();
+    }
   }
 }

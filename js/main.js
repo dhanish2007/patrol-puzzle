@@ -17,11 +17,27 @@
     canvas.style.height = `${Math.floor(GAME_CONFIG.HEIGHT * scale)}px`;
   }
 
+  const pressedKeys = new Set();
+  const player = new Player(LEVEL_MAP.spawn.x, LEVEL_MAP.spawn.y);
+
+  window.addEventListener('keydown', (e) => {
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+      pressedKeys.add(e.code);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    pressedKeys.delete(e.code);
+  });
+
+  window.addEventListener('blur', () => {
+    pressedKeys.clear();
+  });
+
   let lastTime = 0;
 
   function update(dt) {
-    // Placeholder for player movement, guard patrol AI, door/switch interaction, etc.
-    void dt;
+    player.update(dt, pressedKeys, LEVEL_MAP);
   }
 
   function drawBackground() {
@@ -258,6 +274,7 @@
     drawSwitchesAndDoors();
     drawSpawnAndExit();
     drawObstaclesAndWalls();
+    player.draw(ctx);
     drawHudOverlay();
   }
 

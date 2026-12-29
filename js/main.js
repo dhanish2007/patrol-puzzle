@@ -20,45 +20,174 @@
   let lastTime = 0;
 
   function update(dt) {
-    // Placeholder for player movement, guard AI, stealth checks, etc.
+    // Placeholder for player movement, guard patrol AI, door/switch interaction, etc.
     void dt;
   }
 
-  function drawGrid() {
+  function drawBackground() {
     const { WIDTH, HEIGHT, TILE_SIZE, COLORS } = GAME_CONFIG;
+
+    // Alternating subtle floor tiles
+    for (let y = 0; y < HEIGHT; y += TILE_SIZE) {
+      for (let x = 0; x < WIDTH; x += TILE_SIZE) {
+        const isAlt = ((x / TILE_SIZE) + (y / TILE_SIZE)) % 2 === 0;
+        ctx.fillStyle = isAlt ? COLORS.floor : COLORS.floorAlt;
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+      }
+    }
+
+    // Subtle tile grid lines
     ctx.strokeStyle = COLORS.gridLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
-
     for (let x = TILE_SIZE; x < WIDTH; x += TILE_SIZE) {
       ctx.moveTo(x, 0);
       ctx.lineTo(x, HEIGHT);
     }
-
     for (let y = TILE_SIZE; y < HEIGHT; y += TILE_SIZE) {
       ctx.moveTo(0, y);
       ctx.lineTo(WIDTH, y);
     }
-
     ctx.stroke();
-  }
 
-  function drawEnvironment() {
-    const { WIDTH, HEIGHT, COLORS } = GAME_CONFIG;
+    // Floor vents
+    for (const vent of LEVEL_MAP.vents) {
+      ctx.fillStyle = COLORS.ventBg;
+      ctx.fillRect(vent.x, vent.y, vent.w, vent.h);
+      ctx.strokeStyle = COLORS.ventSlit;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(vent.x, vent.y, vent.w, vent.h);
 
-    // Floor background
-    ctx.fillStyle = COLORS.floor;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    drawGrid();
+      for (let sx = vent.x + 8; sx < vent.x + vent.w - 4; sx += 8) {
+        ctx.beginPath();
+        ctx.moveTo(sx, vent.y + 4);
+        ctx.lineTo(sx, vent.y + vent.h - 4);
+        ctx.stroke();
+      }
+    }
 
-    // Shadow zones
+    // Shadow hiding zones
     ctx.fillStyle = COLORS.shadowZone;
     for (const zone of LEVEL_MAP.shadows) {
       ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
     }
+  }
+
+  function drawPatrolAreas() {
+    const { COLORS } = GAME_CONFIG;
+
+    for (const patrol of LEVEL_MAP.patrolAreas) {
+      const { zone, waypoints } = patrol;
+
+      // Subtle shaded patrol zone
+      ctx.fillStyle = COLORS.patrolZone;
+      ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+
+      // Dashed patrol path
+      if (waypoints.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = COLORS.patrolPath;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(waypoints[0].x, waypoints[0].y);
+        for (let i = 1; i < waypoints.length; i++) {
+          ctx.lineTo(waypoints[i].x, waypoints[i].y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // Waypoint markers
+        ctx.fillStyle = COLORS.patrolDot;
+        for (const wp of waypoints) {
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawSwitchesAndDoors() {
+    const { COLORS } = GAME_CONFIG;
+
+    // Wiring connecting switches to doors
+    for (const sw of LEVEL_MAP.switches) {
+      if (sw.wire && sw.wire.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = sw.activated ? COLORS.switchActive : COLORS.wireColor;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 5]);
+        ctx.beginPath();
+        ctx.moveTo(sw.wire[0].x, sw.wire[0].y);
+        for (let i = 1; i < sw.wire.length; i++) {
+          ctx.lineTo(sw.wire[i].x, sw.wire[i].y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Switch pad
+      const color = sw.activated ? COLORS.switchActive : COLORS.switchIdle;
+      ctx.fillStyle = 'rgba(86, 204, 242, 0.16)';
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius + 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius - 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = COLORS.textMuted;
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('SWITCH', sw.x, sw.y + sw.radius + 8);
+    }
+
+    // Doors
+    for (const door of LEVEL_MAP.doors) {
+      if (door.isOpen) {
+        ctx.strokeStyle = COLORS.doorOpen;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(door.x, door.y, door.w, door.h);
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = COLORS.doorClosedFill;
+        ctx.fillRect(door.x, door.y, door.w, door.h);
+        ctx.strokeStyle = COLORS.doorClosed;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(door.x, door.y, door.w, door.h);
+      }
+    }
+  }
+
+  function drawSpawnAndExit() {
+    const { COLORS } = GAME_CONFIG;
+    const { spawn, exit } = LEVEL_MAP;
+
+    // Player starting position
+    ctx.fillStyle = COLORS.spawnFill;
+    ctx.beginPath();
+    ctx.arc(spawn.x, spawn.y, spawn.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = COLORS.spawnRing;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(spawn.x, spawn.y, spawn.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = COLORS.spawnRing;
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('START', spawn.x, spawn.y + spawn.radius + 7);
 
     // Exit zone
-    const { exit } = LEVEL_MAP;
     ctx.fillStyle = COLORS.exitFill;
     ctx.fillRect(exit.x, exit.y, exit.w, exit.h);
     ctx.strokeStyle = COLORS.exitBorder;
@@ -70,18 +199,17 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('EXIT', exit.x + exit.w / 2, exit.y + exit.h / 2);
+  }
 
-    // Spawn marker
-    ctx.strokeStyle = COLORS.spawnRing;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(LEVEL_MAP.spawn.x, LEVEL_MAP.spawn.y, 16, 0, Math.PI * 2);
-    ctx.stroke();
+  function drawObstaclesAndWalls() {
+    const { COLORS } = GAME_CONFIG;
 
-    // Cover objects
+    // Cover objects / crates
     for (const block of LEVEL_MAP.cover) {
       ctx.fillStyle = COLORS.coverFill;
       ctx.fillRect(block.x, block.y, block.w, block.h);
+      ctx.fillStyle = COLORS.coverHighlight;
+      ctx.fillRect(block.x + 4, block.y + 4, block.w - 8, 6);
       ctx.strokeStyle = COLORS.coverBorder;
       ctx.lineWidth = 2;
       ctx.strokeRect(block.x, block.y, block.w, block.h);
@@ -91,12 +219,32 @@
     for (const wall of LEVEL_MAP.walls) {
       ctx.fillStyle = COLORS.wallFill;
       ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.fillStyle = COLORS.wallTop;
+      ctx.fillRect(wall.x, wall.y, wall.w, Math.min(6, wall.h));
       ctx.strokeStyle = COLORS.wallBorder;
       ctx.lineWidth = 2;
       ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
     }
+  }
 
-    // Subtle resolution badge
+  function drawHudOverlay() {
+    const { WIDTH, HEIGHT, COLORS } = GAME_CONFIG;
+
+    // Subtle ambient vignette around the arena
+    const vignette = ctx.createRadialGradient(
+      WIDTH / 2,
+      HEIGHT / 2,
+      HEIGHT * 0.35,
+      WIDTH / 2,
+      HEIGHT / 2,
+      WIDTH * 0.65
+    );
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.32)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Resolution badge
     ctx.fillStyle = COLORS.textMuted;
     ctx.font = '11px system-ui, sans-serif';
     ctx.textAlign = 'right';
@@ -105,7 +253,12 @@
   }
 
   function render() {
-    drawEnvironment();
+    drawBackground();
+    drawPatrolAreas();
+    drawSwitchesAndDoors();
+    drawSpawnAndExit();
+    drawObstaclesAndWalls();
+    drawHudOverlay();
   }
 
   function gameLoop(timestamp) {

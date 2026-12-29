@@ -19,6 +19,9 @@
 
   const pressedKeys = new Set();
   const player = new Player(LEVEL_MAP.spawn.x, LEVEL_MAP.spawn.y);
+  const guards = LEVEL_MAP.patrolAreas.map(
+    (area) => new Guard(area.waypoints)
+  );
 
   window.addEventListener('keydown', (e) => {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
@@ -38,6 +41,9 @@
 
   function update(dt) {
     player.update(dt, pressedKeys, LEVEL_MAP);
+    for (const guard of guards) {
+      guard.update(dt);
+    }
   }
 
   function drawBackground() {
@@ -274,6 +280,9 @@
     drawSwitchesAndDoors();
     drawSpawnAndExit();
     drawObstaclesAndWalls();
+    for (const guard of guards) {
+      guard.draw(ctx);
+    }
     player.draw(ctx);
     drawHudOverlay();
   }

@@ -21,12 +21,32 @@
   }
 
   const pressedKeys = new Set();
-  const player = new Player(LEVEL_MAP.spawn.x, LEVEL_MAP.spawn.y);
-  const guards = LEVEL_MAP.patrolAreas.map(
-    (area) => new Guard(area.waypoints, area)
-  );
+  const player = new Player(activeMap.spawn.x, activeMap.spawn.y);
+  let currentLevel = 1;
+  let activeMap = LEVELS[0];
+  let guards = activeMap.patrolAreas.map((area) => new Guard(area.waypoints, area));
+
+  function loadLevel(levelNumber) {
+    currentLevel = Math.max(1, Math.min(LEVELS.length, levelNumber));
+    activeMap = LEVELS[currentLevel - 1];
+    guards = activeMap.patrolAreas.map((area) => new Guard(area.waypoints, area));
+    resetGame();
+  }
 
   function showVictoryScreen() {
+    const titleEl = document.getElementById('victoryTitle');
+    const textEl = victoryOverlay.querySelector('.overlay-text');
+    if (currentLevel >= LEVELS.length) {
+      titleEl.textContent = `Level ${currentLevel} Complete!`;
+      textEl.textContent = 'You cleared every level without being detected!';
+      nextLevelBtn.style.display = 'none';
+      replayLevelBtn.textContent = 'Play Again from Level 1';
+    } else {
+      titleEl.textContent = `Level ${currentLevel} Complete!`;
+      textEl.textContent = 'You reached the exit without being detected.';
+      nextLevelBtn.style.display = '';
+      replayLevelBtn.textContent = `Replay Level ${currentLevel}`;
+    }
     victoryOverlay.classList.remove('hidden');
   }
 
@@ -35,13 +55,11 @@
   }
 
   nextLevelBtn.addEventListener('click', () => {
-    currentLevel = 2;
-    resetGame();
+    loadLevel(currentLevel + 1);
   });
 
   replayLevelBtn.addEventListener('click', () => {
-    currentLevel = 1;
-    resetGame();
+    loadLevel(currentLevel >= LEVELS.length ? 1 : currentLevel);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -61,39 +79,39 @@
   let isDetected = false;
   let hasEscaped = false;
   let lastTime = 0;
-  let lastEnvSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
+  let lastEnvSignature = Pathfinding.getEnvironmentSignature(activeMap);
 
   function resetGame() {
     hideVictoryScreen();
-    player.x = LEVEL_MAP.spawn.x;
-    player.y = LEVEL_MAP.spawn.y;
+    player.x = activeMap.spawn.x;
+    player.y = activeMap.spawn.y;
     player.inShadow = false;
     // Automatically recalculate guard paths whenever environment objects change
-    const envSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
+    const envSignature = Pathfinding.getEnvironmentSignature(activeMap);
     if (envSignature !== lastEnvSignature) {
       lastEnvSignature = envSignature;
       for (const guard of guards) {
-        guard.recalculatePath(LEVEL_MAP);
+        guard.recalculatePath(activeMap);
       }
     }
 
     isDetected = false;
     hasEscaped = false;
 
-    for (const sw of LEVEL_MAP.switches) {
+    for (const sw of activeMap.switches) {
       sw.activated = false;
     }
-    for (const door of LEVEL_MAP.doors) {
+    for (const door of activeMap.doors) {
       door.isOpen = false;
     }
-    for (const barrier of LEVEL_MAP.barriers) {
+    for (const barrier of activeMap.barriers) {
       barrier.isOpen = false;
     }
-    for (const crate of LEVEL_MAP.movableCrates) {
+    for (const crate of activeMap.movableCrates) {
       crate.x = crate.startX;
       crate.y = crate.startY;
     }
-    for (const ctrl of LEVEL_MAP.lightControls) {
+    for (const ctrl of activeMap.lightControls) {
       ctrl.lightsOn = true;
     }
     for (const guard of guards) {
@@ -105,7 +123,7 @@
     if (isDetected || hasEscaped) return;
 
     // Toggle light control terminals
-    for (const ctrl of LEVEL_MAP.lightControls) {
+    for (const ctrl of activeMap.lightControls) {
       const dist = Math.hypot(player.x - ctrl.x, player.y - ctrl.y);
       if (dist <= ctrl.radius + player.radius + 18) {
         ctrl.lightsOn = !ctrl.lightsOn;
@@ -114,15 +132,15 @@
     }
 
     // Toggle switches manually with E
-    for (const sw of LEVEL_MAP.switches) {
+    for (const sw of activeMap.switches) {
       const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
       if (dist <= sw.radius + player.radius + 14) {
         sw.activated = !sw.activated;
         if (sw.targetType === 'barrier') {
-          const barrier = LEVEL_MAP.barriers.find((b) => b.id === sw.targetDoorId);
+          const barrier = activeMap.barriers.find((b) => b.id === sw.targetDoorId);
           if (barrier) barrier.isOpen = sw.activated;
         } else {
-          const door = LEVEL_MAP.doors.find((d) => d.id === sw.targetDoorId);
+          const door = activeMap.doors.find((d) => d.id === sw.targetDoorId);
           if (door) door.isOpen = sw.activated;
         }
         return;
@@ -130,7 +148,27 @@
     }
   }
 
+  function loadLevel(levelNumber) {
+    currentLevel = Math.max(1, Math.min(LEVELS.length, levelNumber));
+    activeMap = LEVELS[currentLevel - 1];
+    guards = activeMap.patrolAreas.map((area) => new Guard(area.waypoints, area));
+    resetGame();
+  }
+
   function showVictoryScreen() {
+    const titleEl = document.getElementById('victoryTitle');
+    const textEl = victoryOverlay.querySelector('.overlay-text');
+    if (currentLevel >= LEVELS.length) {
+      titleEl.textContent = `Level ${currentLevel} Complete!`;
+      textEl.textContent = 'You cleared every level without being detected!';
+      nextLevelBtn.style.display = 'none';
+      replayLevelBtn.textContent = 'Play Again from Level 1';
+    } else {
+      titleEl.textContent = `Level ${currentLevel} Complete!`;
+      textEl.textContent = 'You reached the exit without being detected.';
+      nextLevelBtn.style.display = '';
+      replayLevelBtn.textContent = `Replay Level ${currentLevel}`;
+    }
     victoryOverlay.classList.remove('hidden');
   }
 
@@ -139,13 +177,11 @@
   }
 
   nextLevelBtn.addEventListener('click', () => {
-    currentLevel = 2;
-    resetGame();
+    loadLevel(currentLevel + 1);
   });
 
   replayLevelBtn.addEventListener('click', () => {
-    currentLevel = 1;
-    resetGame();
+    loadLevel(currentLevel >= LEVELS.length ? 1 : currentLevel);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -161,19 +197,19 @@
       return;
     }
 
-    player.update(dt, pressedKeys, LEVEL_MAP);
+    player.update(dt, pressedKeys, activeMap);
 
     // Activate switches when the player walks over them
-    for (const sw of LEVEL_MAP.switches) {
+    for (const sw of activeMap.switches) {
       if (!sw.activated) {
         const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
         if (dist <= sw.radius + player.radius) {
           sw.activated = true;
           if (sw.targetType === 'barrier') {
-            const barrier = LEVEL_MAP.barriers.find((b) => b.id === sw.targetDoorId);
+            const barrier = activeMap.barriers.find((b) => b.id === sw.targetDoorId);
             if (barrier) barrier.isOpen = true;
           } else {
-            const door = LEVEL_MAP.doors.find((d) => d.id === sw.targetDoorId);
+            const door = activeMap.doors.find((d) => d.id === sw.targetDoorId);
             if (door) door.isOpen = true;
           }
         }
@@ -181,7 +217,7 @@
     }
 
     // Check if the player reached the exit
-    const { exit } = LEVEL_MAP;
+    const { exit } = activeMap;
     if (
       player.x >= exit.x &&
       player.x <= exit.x + exit.w &&
@@ -193,17 +229,17 @@
     }
 
     // Automatically recalculate guard paths whenever environment objects change
-    const envSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
+    const envSignature = Pathfinding.getEnvironmentSignature(activeMap);
     if (envSignature !== lastEnvSignature) {
       lastEnvSignature = envSignature;
       for (const guard of guards) {
-        guard.recalculatePath(LEVEL_MAP);
+        guard.recalculatePath(activeMap);
       }
     }
 
     isDetected = false;
     for (const guard of guards) {
-      guard.update(dt, player, LEVEL_MAP);
+      guard.update(dt, player, activeMap);
       if (guard.isAlerted) {
         isDetected = true;
       }
@@ -237,7 +273,7 @@
     ctx.stroke();
 
     // Floor vents
-    for (const vent of LEVEL_MAP.vents) {
+    for (const vent of activeMap.vents) {
       ctx.fillStyle = COLORS.ventBg;
       ctx.fillRect(vent.x, vent.y, vent.w, vent.h);
       ctx.strokeStyle = COLORS.ventSlit;
@@ -254,7 +290,7 @@
 
     // Shadow hiding zones
     ctx.fillStyle = COLORS.shadowZone;
-    for (const zone of LEVEL_MAP.shadows) {
+    for (const zone of activeMap.shadows) {
       ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
     }
   }
@@ -262,7 +298,7 @@
   function drawPatrolAreas() {
     const { COLORS } = GAME_CONFIG;
 
-    for (const patrol of LEVEL_MAP.patrolAreas) {
+    for (const patrol of activeMap.patrolAreas) {
       const { zone, waypoints } = patrol;
 
       // Subtle shaded patrol zone
@@ -299,7 +335,7 @@
     const { COLORS } = GAME_CONFIG;
 
     // Wiring connecting switches to doors
-    for (const sw of LEVEL_MAP.switches) {
+    for (const sw of activeMap.switches) {
       if (sw.wire && sw.wire.length > 1) {
         ctx.save();
         ctx.strokeStyle = sw.activated ? COLORS.switchActive : COLORS.wireColor;
@@ -334,7 +370,7 @@
     }
 
     // Light control terminals
-    for (const ctrl of LEVEL_MAP.lightControls) {
+    for (const ctrl of activeMap.lightControls) {
       const dist = Math.hypot(player.x - ctrl.x, player.y - ctrl.y);
       const isNear = dist <= ctrl.radius + player.radius + 18;
       const color = ctrl.lightsOn ? '#f5c542' : '#6c7a96';
@@ -358,7 +394,7 @@
     }
 
     // Retractable barriers
-    for (const barrier of LEVEL_MAP.barriers) {
+    for (const barrier of activeMap.barriers) {
       if (barrier.isOpen) {
         ctx.strokeStyle = 'rgba(72, 199, 142, 0.45)';
         ctx.lineWidth = 2;
@@ -375,7 +411,7 @@
     }
 
     // Doors
-    for (const door of LEVEL_MAP.doors) {
+    for (const door of activeMap.doors) {
       if (door.isOpen) {
         ctx.strokeStyle = COLORS.doorOpen;
         ctx.lineWidth = 2;
@@ -394,7 +430,7 @@
 
   function drawSpawnAndExit() {
     const { COLORS } = GAME_CONFIG;
-    const { spawn, exit } = LEVEL_MAP;
+    const { spawn, exit } = activeMap;
 
     // Player starting position
     ctx.fillStyle = COLORS.spawnFill;
@@ -432,7 +468,7 @@
     const { COLORS } = GAME_CONFIG;
 
     // Cover objects / static consoles
-    for (const block of LEVEL_MAP.cover) {
+    for (const block of activeMap.cover) {
       ctx.fillStyle = COLORS.coverFill;
       ctx.fillRect(block.x, block.y, block.w, block.h);
       ctx.fillStyle = COLORS.coverHighlight;
@@ -443,7 +479,7 @@
     }
 
     // Movable crates (pushable mobile cover)
-    for (const crate of LEVEL_MAP.movableCrates) {
+    for (const crate of activeMap.movableCrates) {
       ctx.fillStyle = '#5c432b';
       ctx.fillRect(crate.x, crate.y, crate.w, crate.h);
       ctx.strokeStyle = '#c4935c';
@@ -462,7 +498,7 @@
     }
 
     // Walls
-    for (const wall of LEVEL_MAP.walls) {
+    for (const wall of activeMap.walls) {
       ctx.fillStyle = COLORS.wallFill;
       ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
       ctx.fillStyle = COLORS.wallTop;
@@ -478,12 +514,12 @@
     if (isDetected) return 'Spotted! Press R to retry Level 1';
 
     const distFromSpawn = Math.hypot(
-      player.x - LEVEL_MAP.spawn.x,
-      player.y - LEVEL_MAP.spawn.y
+      player.x - activeMap.spawn.x,
+      player.y - activeMap.spawn.y
     );
-    const barrierSwitch = LEVEL_MAP.switches.find((s) => s.id === 'sw-barrier');
-    const doorSwitch = LEVEL_MAP.switches.find((s) => s.id === 'sw-1');
-    const crateMoved = LEVEL_MAP.movableCrates.some(
+    const barrierSwitch = activeMap.switches.find((s) => s.id === 'sw-barrier');
+    const doorSwitch = activeMap.switches.find((s) => s.id === 'sw-1');
+    const crateMoved = activeMap.movableCrates.some(
       (c) => Math.hypot(c.x - c.startX, c.y - c.startY) > 12
     );
 
@@ -506,7 +542,7 @@
     const { WIDTH, HEIGHT, COLORS } = GAME_CONFIG;
 
     // Dim the arena when facility lights are turned off
-    const lightsOn = LEVEL_MAP.lightControls.every((c) => c.lightsOn);
+    const lightsOn = activeMap.lightControls.every((c) => c.lightsOn);
     if (!lightsOn) {
       ctx.fillStyle = 'rgba(6, 10, 18, 0.42)';
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -603,7 +639,7 @@
     drawSwitchesAndDoors();
     drawSpawnAndExit();
     for (const guard of guards) {
-      guard.drawVisionCone(ctx, LEVEL_MAP);
+      guard.drawVisionCone(ctx, activeMap);
     }
     drawObstaclesAndWalls();
     for (const guard of guards) {

@@ -24,9 +24,10 @@
 
   // Keep the canvas aspect ratio intact inside the viewport.
   function resizeCanvasDisplay() {
-    const padding = 32;
-    const maxWidth = Math.max(320, window.innerWidth - padding);
-    const maxHeight = Math.max(180, window.innerHeight - padding);
+    const paddingX = 32;
+    const paddingY = 96; // reserve space for top toolbar
+    const maxWidth = Math.max(320, window.innerWidth - paddingX);
+    const maxHeight = Math.max(180, window.innerHeight - paddingY);
     const scale = Math.min(maxWidth / GAME_CONFIG.WIDTH, maxHeight / GAME_CONFIG.HEIGHT);
 
     canvas.style.width = `${Math.floor(GAME_CONFIG.WIDTH * scale)}px`;
@@ -34,9 +35,9 @@
   }
 
   const pressedKeys = new Set();
-  const player = new Player(activeMap.spawn.x, activeMap.spawn.y);
   let currentLevel = 1;
   let activeMap = LEVELS[0];
+  const player = new Player(activeMap.spawn.x, activeMap.spawn.y);
   let guards = activeMap.patrolAreas.map((area) => new Guard(area.waypoints, area));
 
   function loadLevel(levelNumber) {

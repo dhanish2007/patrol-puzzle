@@ -20,7 +20,7 @@
   const pressedKeys = new Set();
   const player = new Player(LEVEL_MAP.spawn.x, LEVEL_MAP.spawn.y);
   const guards = LEVEL_MAP.patrolAreas.map(
-    (area) => new Guard(area.waypoints)
+    (area) => new Guard(area.waypoints, area)
   );
 
   window.addEventListener('keydown', (e) => {

@@ -2,15 +2,54 @@ class Guard {
   constructor(waypoints, options = {}) {
     this.waypoints = waypoints;
     this.waypointIndex = 0;
+    this.direction = 1; // 1 = forward, -1 = reverse (for pingpong mode)
+    this.patrolMode = options.patrolMode || 'loop'; // 'loop' or 'pingpong'
     this.x = waypoints[0].x;
     this.y = waypoints[0].y;
     this.radius = 12;
     this.speed = options.speed || 85; // pixels per second
-    this.waitDuration = options.waitDuration || 0.7; // seconds at each waypoint
+    this.turnSpeed = options.turnSpeed || 7; // radians per second
+    this.waitDuration = options.waitDuration ?? 0.7; // seconds at each waypoint
     this.waitTimer = 0;
     this.angle = 0;
+    this.targetAngle = 0;
     this.walkTime = 0;
     this.isMoving = false;
+
+    if (waypoints.length > 1) {
+      this.angle = Math.atan2(waypoints[1].y - waypoints[0].y, waypoints[1].x - waypoints[0].x);
+      this.targetAngle = this.angle;
+      this.waypointIndex = 1;
+    }
+  }
+
+  advanceWaypoint() {
+    if (this.patrolMode === 'pingpong') {
+      if (this.waypointIndex >= this.waypoints.length - 1) {
+        this.direction = -1;
+      } else if (this.waypointIndex <= 0) {
+        this.direction = 1;
+      }
+      this.waypointIndex += this.direction;
+    } else {
+      this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
+    }
+
+    const next = this.waypoints[this.waypointIndex];
+    this.targetAngle = Math.atan2(next.y - this.y, next.x - this.x);
+  }
+
+  rotateTowardTarget(dt) {
+    let diff = this.targetAngle - this.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    const maxStep = this.turnSpeed * dt;
+    if (Math.abs(diff) <= maxStep) {
+      this.angle = this.targetAngle;
+    } else {
+      this.angle += Math.sign(diff) * maxStep;
+    }
   }
 
   update(dt) {
@@ -21,6 +60,7 @@ class Guard {
 
     if (this.waitTimer > 0) {
       this.waitTimer -= dt;
+      this.rotateTowardTarget(dt);
       this.isMoving = false;
       return;
     }
@@ -33,14 +73,16 @@ class Guard {
     if (dist <= 3) {
       this.x = target.x;
       this.y = target.y;
-      this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
+      this.advanceWaypoint();
       this.waitTimer = this.waitDuration;
       this.isMoving = false;
       return;
     }
 
     this.isMoving = true;
-    this.angle = Math.atan2(dy, dx);
+    this.targetAngle = Math.atan2(dy, dx);
+    this.rotateTowardTarget(dt);
+
     const step = Math.min(this.speed * dt, dist);
     this.x += (dx / dist) * step;
     this.y += (dy / dist) * step;

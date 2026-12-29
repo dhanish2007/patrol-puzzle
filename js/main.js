@@ -40,11 +40,21 @@
   let isDetected = false;
   let hasEscaped = false;
   let lastTime = 0;
+  let lastEnvSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
 
   function resetGame() {
     player.x = LEVEL_MAP.spawn.x;
     player.y = LEVEL_MAP.spawn.y;
     player.inShadow = false;
+    // Automatically recalculate guard paths whenever environment objects change
+    const envSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
+    if (envSignature !== lastEnvSignature) {
+      lastEnvSignature = envSignature;
+      for (const guard of guards) {
+        guard.recalculatePath(LEVEL_MAP);
+      }
+    }
+
     isDetected = false;
     hasEscaped = false;
 
@@ -139,6 +149,15 @@
       player.y <= exit.y + exit.h
     ) {
       hasEscaped = true;
+    }
+
+    // Automatically recalculate guard paths whenever environment objects change
+    const envSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
+    if (envSignature !== lastEnvSignature) {
+      lastEnvSignature = envSignature;
+      for (const guard of guards) {
+        guard.recalculatePath(LEVEL_MAP);
+      }
     }
 
     isDetected = false;

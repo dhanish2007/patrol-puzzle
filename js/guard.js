@@ -21,7 +21,8 @@ class Guard {
     this.visionAngle = options.visionAngle || Math.PI / 3; // 60° cone
     this.visionRays = 28;
     this.isAlerted = false;
-    this.rerouteTimer = 0; // brief indicator when a guard is blocked and reverses route
+    this.rerouteTimer = 0; // brief indicator when a guard recalculates route
+    this.activePath = []; // dynamically calculated A* path to current waypoint
 
     if (waypoints.length > 1) {
       this.angle = Math.atan2(waypoints[1].y - waypoints[0].y, waypoints[1].x - waypoints[0].x);
@@ -187,6 +188,22 @@ class Guard {
     return hit.dist >= dist - 2;
   }
 
+  recalculatePath(levelMap) {
+    if (!levelMap || !this.waypoints || this.waypoints.length < 2) return;
+    const goal = this.waypoints[this.waypointIndex];
+    const solids = this.getSolidRects(levelMap);
+    const path = Pathfinding.findPath(this.x, this.y, goal.x, goal.y, solids, this.radius - 2);
+
+    if (path && path.length > 0) {
+      this.activePath = path;
+      this.rerouteTimer = 1.0;
+    } else {
+      // Waypoint unreachable: reverse to previous patrol waypoint and try that
+      this.activePath = [];
+      this.reverseRoute();
+    }
+  }
+
   update(dt, player, levelMap) {
     if (this.rerouteTimer > 0) {
       this.rerouteTimer = Math.max(0, this.rerouteTimer - dt);
@@ -199,17 +216,26 @@ class Guard {
       this.rotateTowardTarget(dt);
       this.isMoving = false;
     } else {
-      const target = this.waypoints[this.waypointIndex];
+      const target =
+        this.activePath.length > 0 ? this.activePath[0] : this.waypoints[this.waypointIndex];
       const dx = target.x - this.x;
       const dy = target.y - this.y;
       const dist = Math.hypot(dx, dy);
 
-      if (dist <= 3) {
+      if (dist <= 4) {
         this.x = target.x;
         this.y = target.y;
-        this.advanceWaypoint();
-        this.waitTimer = this.waitDuration;
-        this.isMoving = false;
+        if (this.activePath.length > 0) {
+          this.activePath.shift();
+        }
+        if (this.activePath.length === 0) {
+          this.advanceWaypoint();
+          this.waitTimer = this.waitDuration;
+          this.isMoving = false;
+          if (levelMap) {
+            this.recalculatePath(levelMap);
+          }
+        }
       } else {
         this.isMoving = true;
         this.targetAngle = Math.atan2(dy, dx);
@@ -219,7 +245,7 @@ class Guard {
         const nextX = this.x + (dx / dist) * step;
         const nextY = this.y + (dy / dist) * step;
 
-        // If a crate, closed door, or barrier blocks the guard's path, reverse route
+        // If newly blocked, recalculate route around the obstacle
         const blocked =
           levelMap &&
           this.getSolidRects(levelMap).some((rect) =>
@@ -227,7 +253,7 @@ class Guard {
           );
 
         if (blocked) {
-          this.reverseRoute();
+          this.recalculatePath(levelMap);
         } else {
           this.x = nextX;
           this.y = nextY;

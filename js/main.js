@@ -279,7 +279,7 @@
   }
 
   function gameLoop(timestamp) {
-    const dt = lastTime ? (timestamp - lastTime) / 1000 : 0;
+    const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.05) : 0;
     lastTime = timestamp;
 
     update(dt);

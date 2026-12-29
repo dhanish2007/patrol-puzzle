@@ -74,10 +74,12 @@ class Player {
     this.x = Math.max(this.radius, Math.min(GAME_CONFIG.WIDTH - this.radius, this.x));
     this.y = Math.max(this.radius, Math.min(GAME_CONFIG.HEIGHT - this.radius, this.y));
 
-    // Resolve collisions against walls, cover, and closed doors
+    // Resolve collisions against walls, cover, and closed doors (2 passes for tight corners)
     const solids = this.getSolidRects(levelMap);
-    for (const rect of solids) {
-      this.resolveCircleRect(rect);
+    for (let pass = 0; pass < 2; pass++) {
+      for (const rect of solids) {
+        this.resolveCircleRect(rect);
+      }
     }
 
     // Check if the player is inside a shadow hiding zone

@@ -155,6 +155,7 @@ const LEVEL_MAP = {
 
 // Level 2 — Increased difficulty with 3 guards, 3 switches, 2 doors, 2 barriers, 3 movable crates, and 2 light controls.
 const LEVEL_2_MAP = {
+  interactionLimit: 6, // strict cap on switch / light-control interactions
   spawn: { x: 68, y: 462, radius: 18 },
   exit: { x: 868, y: 42, w: 60, h: 84 },
 

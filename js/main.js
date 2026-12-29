@@ -78,6 +78,7 @@
 
   let isDetected = false;
   let hasEscaped = false;
+  let interactionsLeft = activeMap.interactionLimit ?? Infinity;
   let lastTime = 0;
   let lastEnvSignature = Pathfinding.getEnvironmentSignature(activeMap);
 
@@ -97,6 +98,7 @@
 
     isDetected = false;
     hasEscaped = false;
+    interactionsLeft = activeMap.interactionLimit ?? Infinity;
 
     for (const sw of activeMap.switches) {
       sw.activated = false;
@@ -119,14 +121,25 @@
     }
   }
 
+  function canUseInteraction() {
+    return interactionsLeft > 0;
+  }
+
+  function consumeInteraction() {
+    if (Number.isFinite(interactionsLeft)) {
+      interactionsLeft = Math.max(0, interactionsLeft - 1);
+    }
+  }
+
   function handleInteract() {
-    if (isDetected || hasEscaped) return;
+    if (isDetected || hasEscaped || !canUseInteraction()) return;
 
     // Toggle light control terminals
     for (const ctrl of activeMap.lightControls) {
       const dist = Math.hypot(player.x - ctrl.x, player.y - ctrl.y);
       if (dist <= ctrl.radius + player.radius + 18) {
         ctrl.lightsOn = !ctrl.lightsOn;
+        consumeInteraction();
         return;
       }
     }
@@ -136,6 +149,7 @@
       const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
       if (dist <= sw.radius + player.radius + 14) {
         sw.activated = !sw.activated;
+        consumeInteraction();
         if (sw.targetType === 'barrier') {
           const barrier = activeMap.barriers.find((b) => b.id === sw.targetDoorId);
           if (barrier) barrier.isOpen = sw.activated;
@@ -199,12 +213,13 @@
 
     player.update(dt, pressedKeys, activeMap);
 
-    // Activate switches when the player walks over them
+    // Activate switches when the player walks over them (if interactions remain)
     for (const sw of activeMap.switches) {
-      if (!sw.activated) {
+      if (!sw.activated && canUseInteraction()) {
         const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
         if (dist <= sw.radius + player.radius) {
           sw.activated = true;
+          consumeInteraction();
           if (sw.targetType === 'barrier') {
             const barrier = activeMap.barriers.find((b) => b.id === sw.targetDoorId);
             if (barrier) barrier.isOpen = true;
@@ -589,6 +604,32 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(statusText, 86, 46);
+
+    // Remaining interaction resource cap HUD (top-right, shown in levels with a limit)
+    if (Number.isFinite(activeMap.interactionLimit)) {
+      const capColor =
+        interactionsLeft === 0
+          ? '#ff5c5c'
+          : interactionsLeft <= 2
+          ? '#f5c542'
+          : '#56ccf2';
+
+      ctx.fillStyle = 'rgba(11, 14, 20, 0.84)';
+      ctx.fillRect(WIDTH - 190, 32, 158, 28);
+      ctx.strokeStyle = capColor;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(WIDTH - 190, 32, 158, 28);
+
+      ctx.fillStyle = capColor;
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        `CHANGES: ${interactionsLeft} / ${activeMap.interactionLimit}`,
+        WIDTH - 111,
+        46
+      );
+    }
 
     // Detection / Escape banner
     if (isDetected || hasEscaped) {

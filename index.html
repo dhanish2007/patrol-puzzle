@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2D Stealth Game</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
+
 <body>
   <main class="game-container">
     <div class="canvas-wrapper">
@@ -22,6 +24,17 @@
           </div>
         </div>
       </div>
+
+      <div id="loseOverlay" class="overlay hidden" role="dialog" aria-labelledby="loseTitle">
+        <div class="overlay-card overlay-card-lose">
+          <p class="overlay-badge overlay-badge-lose">MISSION FAILED</p>
+          <h1 id="loseTitle">Caught!</h1>
+          <p id="loseReason" class="overlay-text">A guard detected you before you could escape.</p>
+          <div class="overlay-actions">
+            <button id="retryLevelBtn" class="btn btn-danger" type="button">Retry Level</button>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
@@ -32,4 +45,5 @@
   <script src="js/guard.js"></script>
   <script src="js/main.js"></script>
 </body>
+
 </html>

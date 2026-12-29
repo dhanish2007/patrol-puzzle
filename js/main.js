@@ -4,6 +4,10 @@
   const victoryOverlay = document.getElementById('victoryOverlay');
   const nextLevelBtn = document.getElementById('nextLevelBtn');
   const replayLevelBtn = document.getElementById('replayLevelBtn');
+  const loseOverlay = document.getElementById('loseOverlay');
+  const loseTitle = document.getElementById('loseTitle');
+  const loseReason = document.getElementById('loseReason');
+  const retryLevelBtn = document.getElementById('retryLevelBtn');
 
   // Lock the internal canvas buffer to the fixed logical resolution.
   canvas.width = GAME_CONFIG.WIDTH;
@@ -79,6 +83,7 @@
   let isDetected = false;
   let hasEscaped = false;
   let isTimeUp = false;
+  let isOutOfResources = false;
   let wasDetectedThisLevel = false;
   let timeRemaining = activeMap.timeLimit ?? 90;
   let score = 0;
@@ -87,8 +92,27 @@
   let lastTime = 0;
   let lastEnvSignature = Pathfinding.getEnvironmentSignature(activeMap);
 
+  function showLoseScreen(title, reason) {
+    loseTitle.textContent = title;
+    loseReason.textContent = reason;
+    loseOverlay.classList.remove('hidden');
+  }
+
+  function hideLoseScreen() {
+    loseOverlay.classList.add('hidden');
+  }
+
+  function hasUnfinishedObjectives() {
+    return activeMap.doors.some((d) => !d.isOpen);
+  }
+
+  retryLevelBtn.addEventListener('click', () => {
+    resetGame();
+  });
+
   function resetGame() {
     hideVictoryScreen();
+    hideLoseScreen();
     player.x = activeMap.spawn.x;
     player.y = activeMap.spawn.y;
     player.inShadow = false;
@@ -104,6 +128,7 @@
     isDetected = false;
     hasEscaped = false;
     isTimeUp = false;
+    isOutOfResources = false;
     wasDetectedThisLevel = false;
     timeRemaining = activeMap.timeLimit ?? 90;
     interactionsLeft = activeMap.interactionLimit ?? Infinity;
@@ -215,13 +240,14 @@
   });
 
   function update(dt) {
-    if (isDetected || hasEscaped || isTimeUp) {
+    if (isDetected || hasEscaped || isTimeUp || isOutOfResources) {
       return;
     }
 
     timeRemaining = Math.max(0, timeRemaining - dt);
     if (timeRemaining <= 0) {
       isTimeUp = true;
+      showLoseScreen('Time Up!', 'The timer reached zero before you escaped.');
       return;
     }
 
@@ -270,12 +296,31 @@
       }
     }
 
+    // Check if the player ran out of resources with required doors still closed
+    if (
+      Number.isFinite(activeMap.interactionLimit) &&
+      interactionsLeft <= 0 &&
+      hasUnfinishedObjectives()
+    ) {
+      isOutOfResources = true;
+      showLoseScreen(
+        'Out of Resources!',
+        'You ran out of environmental changes with objectives still locked.'
+      );
+      return;
+    }
+
     isDetected = false;
     for (const guard of guards) {
       guard.update(dt, player, activeMap);
       if (guard.isAlerted) {
         isDetected = true;
         wasDetectedThisLevel = true;
+        showLoseScreen(
+          'Caught!',
+          'A guard detected you before you could reach the exit.'
+        );
+        return;
       }
     }
   }
@@ -614,19 +659,19 @@
     const statusText = hasEscaped
       ? 'ESCAPED'
       : isTimeUp
-      ? 'TIME UP'
-      : isDetected
-      ? 'DETECTED'
-      : player.inShadow
-      ? 'HIDDEN'
-      : 'EXPOSED';
+        ? 'TIME UP'
+        : isDetected
+          ? 'DETECTED'
+          : player.inShadow
+            ? 'HIDDEN'
+            : 'EXPOSED';
     const statusColor = hasEscaped
       ? '#48c78e'
       : isDetected || isTimeUp
-      ? '#ff5c5c'
-      : player.inShadow
-      ? '#56ccf2'
-      : '#f5c542';
+        ? '#ff5c5c'
+        : player.inShadow
+          ? '#56ccf2'
+          : '#f5c542';
 
     const timeColor =
       timeRemaining <= 10 ? '#ff5c5c' : timeRemaining <= 25 ? '#f5c542' : '#d7e2f2';
@@ -637,8 +682,8 @@
       Number.isFinite(activeMap.interactionLimit) && interactionsLeft === 0
         ? '#ff5c5c'
         : Number.isFinite(activeMap.interactionLimit) && interactionsLeft <= 2
-        ? '#f5c542'
-        : '#56ccf2';
+          ? '#f5c542'
+          : '#56ccf2';
 
     // Top HUD bar: Level | Status | Time | Score | Resources
     drawHudBadge(32, 32, 76, `LVL ${currentLevel}`, '#a3b3cc');
@@ -654,8 +699,8 @@
       const label = hasEscaped
         ? `ESCAPED! +${lastScoreGain} pts`
         : isTimeUp
-        ? 'TIME UP! Press R to retry'
-        : 'DETECTED! Press R to reset';
+          ? 'TIME UP! Press R to retry'
+          : 'DETECTED! Press R to reset';
 
       ctx.fillStyle = bg;
       ctx.fillRect(WIDTH / 2 - 125, 32, 250, 34);

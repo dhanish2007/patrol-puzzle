@@ -122,3 +122,16 @@ body {
   color: #d7e2f2;
   border: 1px solid #3c4a66;
 }
+
+.overlay-card-lose {
+  border-color: #ff5c5c;
+}
+
+.overlay-badge-lose {
+  color: #ff5c5c;
+}
+
+.btn-danger {
+  background: #e04f4f;
+  color: #ffffff;
+}

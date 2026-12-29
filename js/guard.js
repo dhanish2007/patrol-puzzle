@@ -341,8 +341,16 @@ class Guard {
 
     ctx.restore();
 
-    // Reroute / blocked indicator
-    if (this.rerouteTimer > 0 && !this.isAlerted) {
+    // Alert / Reroute indicator above the guard
+    if (this.isAlerted) {
+      ctx.save();
+      ctx.fillStyle = '#ff3b3b';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('!', this.x, this.y - this.radius - 6);
+      ctx.restore();
+    } else if (this.rerouteTimer > 0) {
       ctx.save();
       ctx.fillStyle = '#f5c542';
       ctx.font = 'bold 14px system-ui, sans-serif';

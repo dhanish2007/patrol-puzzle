@@ -96,6 +96,8 @@
   let isTimeUp = false;
   let isOutOfResources = false;
   let wasDetectedThisLevel = false;
+  let alertFlashTimer = 0;
+  let footstepTimer = 0;
   let timeRemaining = activeMap.timeLimit ?? 90;
   let score = 0;
   let lastScoreGain = 0;
@@ -230,6 +232,7 @@
       const dist = Math.hypot(player.x - ctrl.x, player.y - ctrl.y);
       if (dist <= ctrl.radius + player.radius + 18) {
         ctrl.lightsOn = !ctrl.lightsOn;
+        SoundFX.playSwitch();
         consumeInteraction();
         return;
       }
@@ -240,13 +243,20 @@
       const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
       if (dist <= sw.radius + player.radius + 14) {
         sw.activated = !sw.activated;
+        SoundFX.playSwitch();
         consumeInteraction();
         if (sw.targetType === 'barrier') {
           const barrier = activeMap.barriers.find((b) => b.id === sw.targetDoorId);
-          if (barrier) barrier.isOpen = sw.activated;
+          if (barrier) {
+            barrier.isOpen = sw.activated;
+            SoundFX.playDoor(barrier.isOpen);
+          }
         } else {
           const door = activeMap.doors.find((d) => d.id === sw.targetDoorId);
-          if (door) door.isOpen = sw.activated;
+          if (door) {
+            door.isOpen = sw.activated;
+            SoundFX.playDoor(door.isOpen);
+          }
         }
         return;
       }
@@ -305,11 +315,23 @@
     timeRemaining = Math.max(0, timeRemaining - dt);
     if (timeRemaining <= 0) {
       isTimeUp = true;
+      SoundFX.playFailure();
       showLoseScreen('Time Up!', 'The timer reached zero before you escaped.');
       return;
     }
 
     player.update(dt, pressedKeys, activeMap);
+
+    // Subtle footstep sound while moving
+    if (player.isMoving) {
+      footstepTimer -= dt;
+      if (footstepTimer <= 0) {
+        SoundFX.playFootstep();
+        footstepTimer = 0.28;
+      }
+    } else {
+      footstepTimer = 0;
+    }
 
     // Activate switches when the player walks over them (if interactions remain)
     for (const sw of activeMap.switches) {
@@ -342,6 +364,7 @@
       const stealthBonus = wasDetectedThisLevel ? 0 : 300;
       lastScoreGain = 500 + speedBonus + stealthBonus;
       score += lastScoreGain;
+      SoundFX.playVictory();
       showVictoryScreen();
     }
 
@@ -361,6 +384,7 @@
       hasUnfinishedObjectives()
     ) {
       isOutOfResources = true;
+      SoundFX.playFailure();
       showLoseScreen(
         'Out of Resources!',
         'You ran out of environmental changes with objectives still locked.'
@@ -374,6 +398,9 @@
       if (guard.isAlerted) {
         isDetected = true;
         wasDetectedThisLevel = true;
+        alertFlashTimer = 0.4;
+        SoundFX.playAlert();
+        SoundFX.playFailure();
         showLoseScreen(
           'Caught!',
           'A guard detected you before you could reach the exit.'
@@ -696,6 +723,13 @@
     const lightsOn = activeMap.lightControls.every((c) => c.lightsOn);
     if (!lightsOn) {
       ctx.fillStyle = 'rgba(6, 10, 18, 0.42)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
+    // Brief red flash overlay when spotted
+    if (alertFlashTimer > 0) {
+      alertFlashTimer = Math.max(0, alertFlashTimer - 0.016);
+      ctx.fillStyle = `rgba(255, 59, 59, ${alertFlashTimer * 0.65})`;
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
     }
 

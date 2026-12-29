@@ -8,7 +8,21 @@
 </head>
 <body>
   <main class="game-container">
-    <canvas id="gameCanvas" aria-label="2D Stealth Game Canvas"></canvas>
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" aria-label="2D Stealth Game Canvas"></canvas>
+
+      <div id="victoryOverlay" class="overlay hidden" role="dialog" aria-labelledby="victoryTitle">
+        <div class="overlay-card">
+          <p class="overlay-badge">MISSION ACCOMPLISHED</p>
+          <h1 id="victoryTitle">Level 1 Complete!</h1>
+          <p class="overlay-text">You reached the exit without being detected.</p>
+          <div class="overlay-actions">
+            <button id="nextLevelBtn" class="btn btn-primary" type="button">Proceed to Level 2</button>
+            <button id="replayLevelBtn" class="btn btn-secondary" type="button">Replay Level 1</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script src="js/config.js"></script>

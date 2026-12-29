@@ -1,6 +1,9 @@
 (() => {
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
+  const victoryOverlay = document.getElementById('victoryOverlay');
+  const nextLevelBtn = document.getElementById('nextLevelBtn');
+  const replayLevelBtn = document.getElementById('replayLevelBtn');
 
   // Lock the internal canvas buffer to the fixed logical resolution.
   canvas.width = GAME_CONFIG.WIDTH;
@@ -23,6 +26,24 @@
     (area) => new Guard(area.waypoints, area)
   );
 
+  function showVictoryScreen() {
+    victoryOverlay.classList.remove('hidden');
+  }
+
+  function hideVictoryScreen() {
+    victoryOverlay.classList.add('hidden');
+  }
+
+  nextLevelBtn.addEventListener('click', () => {
+    currentLevel = 2;
+    resetGame();
+  });
+
+  replayLevelBtn.addEventListener('click', () => {
+    currentLevel = 1;
+    resetGame();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
       pressedKeys.add(e.code);
@@ -43,6 +64,7 @@
   let lastEnvSignature = Pathfinding.getEnvironmentSignature(LEVEL_MAP);
 
   function resetGame() {
+    hideVictoryScreen();
     player.x = LEVEL_MAP.spawn.x;
     player.y = LEVEL_MAP.spawn.y;
     player.inShadow = false;
@@ -108,6 +130,24 @@
     }
   }
 
+  function showVictoryScreen() {
+    victoryOverlay.classList.remove('hidden');
+  }
+
+  function hideVictoryScreen() {
+    victoryOverlay.classList.add('hidden');
+  }
+
+  nextLevelBtn.addEventListener('click', () => {
+    currentLevel = 2;
+    resetGame();
+  });
+
+  replayLevelBtn.addEventListener('click', () => {
+    currentLevel = 1;
+    resetGame();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && (isDetected || hasEscaped)) {
       resetGame();
@@ -149,6 +189,7 @@
       player.y <= exit.y + exit.h
     ) {
       hasEscaped = true;
+      showVictoryScreen();
     }
 
     // Automatically recalculate guard paths whenever environment objects change

@@ -8,6 +8,15 @@
   const loseTitle = document.getElementById('loseTitle');
   const loseReason = document.getElementById('loseReason');
   const retryLevelBtn = document.getElementById('retryLevelBtn');
+  const startOverlay = document.getElementById('startOverlay');
+  const startGameBtn = document.getElementById('startGameBtn');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const selectLevel1Btn = document.getElementById('selectLevel1Btn');
+  const selectLevel2Btn = document.getElementById('selectLevel2Btn');
 
   // Lock the internal canvas buffer to the fixed logical resolution.
   canvas.width = GAME_CONFIG.WIDTH;
@@ -80,6 +89,8 @@
     pressedKeys.clear();
   });
 
+  let hasStarted = false;
+  let isPaused = false;
   let isDetected = false;
   let hasEscaped = false;
   let isTimeUp = false;
@@ -106,8 +117,55 @@
     return activeMap.doors.some((d) => !d.isOpen);
   }
 
-  retryLevelBtn.addEventListener('click', () => {
+  function updateLevelButtons() {
+    selectLevel1Btn.classList.toggle('active', currentLevel === 1);
+    selectLevel2Btn.classList.toggle('active', currentLevel === 2);
+  }
+
+  function setPaused(paused) {
+    if (!hasStarted || isDetected || hasEscaped || isTimeUp || isOutOfResources) return;
+    isPaused = paused;
+    pauseOverlay.classList.toggle('hidden', !isPaused);
+    pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
+  }
+
+  function restartGame(resetScore = true) {
+    if (resetScore) score = 0;
+    isPaused = false;
+    pauseOverlay.classList.add('hidden');
+    pauseBtn.textContent = 'Pause';
+    guards = activeMap.patrolAreas.map((area) => new Guard(area.waypoints, area));
     resetGame();
+    updateLevelButtons();
+  }
+
+  startGameBtn.addEventListener('click', () => {
+    hasStarted = true;
+    startOverlay.classList.add('hidden');
+    restartGame(true);
+  });
+
+  pauseBtn.addEventListener('click', () => setPaused(!isPaused));
+  resumeBtn.addEventListener('click', () => setPaused(false));
+  restartBtn.addEventListener('click', () => restartGame(true));
+  pauseRestartBtn.addEventListener('click', () => restartGame(true));
+
+  selectLevel1Btn.addEventListener('click', () => {
+    hasStarted = true;
+    startOverlay.classList.add('hidden');
+    loadLevel(1);
+    restartGame(true);
+  });
+
+  selectLevel2Btn.addEventListener('click', () => {
+    hasStarted = true;
+    startOverlay.classList.add('hidden');
+    loadLevel(2);
+    restartGame(true);
+  });
+
+  retryLevelBtn.addEventListener('click', () => {
+    restartGame(true);
   });
 
   function resetGame() {
@@ -240,7 +298,7 @@
   });
 
   function update(dt) {
-    if (isDetected || hasEscaped || isTimeUp || isOutOfResources) {
+    if (!hasStarted || isPaused || isDetected || hasEscaped || isTimeUp || isOutOfResources) {
       return;
     }
 

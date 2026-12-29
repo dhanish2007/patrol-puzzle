@@ -10,8 +10,43 @@
 
 <body>
   <main class="game-container">
+    <div class="game-toolbar" aria-label="Game controls">
+      <div class="toolbar-group">
+        <span class="toolbar-label">LEVEL:</span>
+        <button id="selectLevel1Btn" class="btn-tool active" type="button">Level 1</button>
+        <button id="selectLevel2Btn" class="btn-tool" type="button">Level 2</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="pauseBtn" class="btn-tool" type="button">Pause</button>
+        <button id="restartBtn" class="btn-tool" type="button">Restart</button>
+      </div>
+    </div>
+
     <div class="canvas-wrapper">
       <canvas id="gameCanvas" aria-label="2D Stealth Game Canvas"></canvas>
+
+      <div id="startOverlay" class="overlay" role="dialog" aria-labelledby="startTitle">
+        <div class="overlay-card overlay-card-start">
+          <p class="overlay-badge overlay-badge-start">2D STEALTH GAME</p>
+          <h1 id="startTitle">Shadow Shift</h1>
+          <p class="overlay-text">Alter the environment, reroute guards, and reach the exit undetected.</p>
+          <div class="overlay-actions">
+            <button id="startGameBtn" class="btn btn-primary" type="button">Start Game</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-labelledby="pauseTitle">
+        <div class="overlay-card overlay-card-pause">
+          <p class="overlay-badge overlay-badge-pause">GAME PAUSED</p>
+          <h1 id="pauseTitle">Paused</h1>
+          <p class="overlay-text">Take a breath and plan your next move.</p>
+          <div class="overlay-actions">
+            <button id="resumeBtn" class="btn btn-primary" type="button">Resume</button>
+            <button id="pauseRestartBtn" class="btn btn-secondary" type="button">Restart</button>
+          </div>
+        </div>
+      </div>
 
       <div id="victoryOverlay" class="overlay hidden" role="dialog" aria-labelledby="victoryTitle">
         <div class="overlay-card">

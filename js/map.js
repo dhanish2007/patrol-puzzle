@@ -66,12 +66,40 @@ const LEVEL_MAP = {
     { x: 700, y: 320, w: 28, h: 196 },
   ],
 
-  // Low cover objects / obstacles (crates & consoles)
+  // Low cover objects / obstacles (static consoles)
   cover: [
-    { x: 324, y: 140, w: 68, h: 44 },
-    { x: 324, y: 356, w: 68, h: 44 },
     { x: 564, y: 246, w: 60, h: 48 },
     { x: 120, y: 318, w: 44, h: 44 },
+  ],
+
+  // Movable crates that the player can push around for mobile cover
+  movableCrates: [
+    { x: 324, y: 140, w: 44, h: 44, startX: 324, startY: 140 },
+    { x: 324, y: 356, w: 44, h: 44, startX: 324, startY: 356 },
+  ],
+
+  // Retractable laser/security barriers controlled by switches
+  barriers: [
+    {
+      id: 'west-barrier',
+      x: 229,
+      y: 204,
+      w: 10,
+      h: 132,
+      isOpen: false,
+      switchId: 'sw-barrier',
+    },
+  ],
+
+  // Light control terminals (press E near one to toggle facility lights)
+  lightControls: [
+    {
+      id: 'light-ctrl-1',
+      x: 520,
+      y: 350,
+      radius: 12,
+      lightsOn: true,
+    },
   ],
 
   // Security doors controlled by switches
@@ -87,8 +115,22 @@ const LEVEL_MAP = {
     },
   ],
 
-  // Floor / wall switches linked to doors
+  // Floor / wall switches linked to doors and barriers
   switches: [
+    {
+      id: 'sw-barrier',
+      x: 164,
+      y: 204,
+      radius: 12,
+      activated: false,
+      targetDoorId: 'west-barrier',
+      targetType: 'barrier',
+      label: 'BARRIER',
+      wire: [
+        { x: 164, y: 204 },
+        { x: 234, y: 204 },
+      ],
+    },
     {
       id: 'sw-1',
       x: 568,
@@ -96,6 +138,8 @@ const LEVEL_MAP = {
       radius: 12,
       activated: false,
       targetDoorId: 'east-door',
+      targetType: 'door',
+      label: 'DOOR',
       wire: [
         { x: 568, y: 68 },
         { x: 714, y: 68 },

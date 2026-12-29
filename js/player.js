@@ -11,13 +11,53 @@ class Player {
   }
 
   getSolidRects(levelMap) {
-    const solids = [...levelMap.walls, ...levelMap.cover];
+    const solids = [...levelMap.walls, ...levelMap.cover, ...levelMap.movableCrates];
     for (const door of levelMap.doors) {
       if (!door.isOpen) {
         solids.push(door);
       }
     }
+    for (const barrier of levelMap.barriers) {
+      if (!barrier.isOpen) {
+        solids.push(barrier);
+      }
+    }
     return solids;
+  }
+
+  rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  pushCrates(moveX, moveY, dt, levelMap) {
+    const pushSpeed = this.speed * 0.55;
+    for (const crate of levelMap.movableCrates) {
+      const closestX = Math.max(crate.x, Math.min(this.x, crate.x + crate.w));
+      const closestY = Math.max(crate.y, Math.min(this.y, crate.y + crate.h));
+      const dist = Math.hypot(this.x - closestX, this.y - closestY);
+
+      if (dist <= this.radius + 1.5) {
+        const nextX = crate.x + moveX * pushSpeed * dt;
+        const nextY = crate.y + moveY * pushSpeed * dt;
+        const candidate = { x: nextX, y: nextY, w: crate.w, h: crate.h };
+
+        const blockers = [...levelMap.walls, ...levelMap.cover];
+        for (const other of levelMap.movableCrates) {
+          if (other !== crate) blockers.push(other);
+        }
+        for (const door of levelMap.doors) {
+          if (!door.isOpen) blockers.push(door);
+        }
+        for (const barrier of levelMap.barriers) {
+          if (!barrier.isOpen) blockers.push(barrier);
+        }
+
+        if (!blockers.some((b) => this.rectsOverlap(candidate, b))) {
+          crate.x = nextX;
+          crate.y = nextY;
+        }
+      }
+    }
   }
 
   resolveCircleRect(rect) {
@@ -68,6 +108,9 @@ class Player {
       this.y += moveY * this.speed * dt;
       this.angle = Math.atan2(moveY, moveX);
       this.walkTime += dt * 10;
+
+      // Push any movable crate in contact with the player
+      this.pushCrates(moveX, moveY, dt, levelMap);
     }
 
     // Clamp to canvas bounds

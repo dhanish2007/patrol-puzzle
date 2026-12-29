@@ -54,14 +54,55 @@
     for (const door of LEVEL_MAP.doors) {
       door.isOpen = false;
     }
+    for (const barrier of LEVEL_MAP.barriers) {
+      barrier.isOpen = false;
+    }
+    for (const crate of LEVEL_MAP.movableCrates) {
+      crate.x = crate.startX;
+      crate.y = crate.startY;
+    }
+    for (const ctrl of LEVEL_MAP.lightControls) {
+      ctrl.lightsOn = true;
+    }
     for (const guard of guards) {
       guard.isAlerted = false;
+    }
+  }
+
+  function handleInteract() {
+    if (isDetected || hasEscaped) return;
+
+    // Toggle light control terminals
+    for (const ctrl of LEVEL_MAP.lightControls) {
+      const dist = Math.hypot(player.x - ctrl.x, player.y - ctrl.y);
+      if (dist <= ctrl.radius + player.radius + 18) {
+        ctrl.lightsOn = !ctrl.lightsOn;
+        return;
+      }
+    }
+
+    // Toggle switches manually with E
+    for (const sw of LEVEL_MAP.switches) {
+      const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
+      if (dist <= sw.radius + player.radius + 14) {
+        sw.activated = !sw.activated;
+        if (sw.targetType === 'barrier') {
+          const barrier = LEVEL_MAP.barriers.find((b) => b.id === sw.targetDoorId);
+          if (barrier) barrier.isOpen = sw.activated;
+        } else {
+          const door = LEVEL_MAP.doors.find((d) => d.id === sw.targetDoorId);
+          if (door) door.isOpen = sw.activated;
+        }
+        return;
+      }
     }
   }
 
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && (isDetected || hasEscaped)) {
       resetGame();
+    } else if (e.code === 'KeyE') {
+      handleInteract();
     }
   });
 
@@ -78,9 +119,12 @@
         const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
         if (dist <= sw.radius + player.radius) {
           sw.activated = true;
-          const door = LEVEL_MAP.doors.find((d) => d.id === sw.targetDoorId);
-          if (door) {
-            door.isOpen = true;
+          if (sw.targetType === 'barrier') {
+            const barrier = LEVEL_MAP.barriers.find((b) => b.id === sw.targetDoorId);
+            if (barrier) barrier.isOpen = true;
+          } else {
+            const door = LEVEL_MAP.doors.find((d) => d.id === sw.targetDoorId);
+            if (door) door.isOpen = true;
           }
         }
       }
@@ -226,7 +270,48 @@
       ctx.font = 'bold 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText('SWITCH', sw.x, sw.y + sw.radius + 8);
+      ctx.fillText(sw.label || 'SWITCH', sw.x, sw.y + sw.radius + 8);
+    }
+
+    // Light control terminals
+    for (const ctrl of LEVEL_MAP.lightControls) {
+      const dist = Math.hypot(player.x - ctrl.x, player.y - ctrl.y);
+      const isNear = dist <= ctrl.radius + player.radius + 18;
+      const color = ctrl.lightsOn ? '#f5c542' : '#6c7a96';
+
+      ctx.fillStyle = ctrl.lightsOn ? 'rgba(245, 197, 66, 0.2)' : 'rgba(108, 122, 150, 0.16)';
+      ctx.beginPath();
+      ctx.arc(ctrl.x, ctrl.y, ctrl.radius + 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = color;
+      ctx.fillRect(ctrl.x - 8, ctrl.y - 8, 16, 16);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = isNear ? 2 : 1;
+      ctx.strokeRect(ctrl.x - 8, ctrl.y - 8, 16, 16);
+
+      ctx.fillStyle = isNear ? '#ffffff' : COLORS.textMuted;
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(isNear ? '[E] LIGHTS' : 'LIGHTS', ctrl.x, ctrl.y + ctrl.radius + 8);
+    }
+
+    // Retractable barriers
+    for (const barrier of LEVEL_MAP.barriers) {
+      if (barrier.isOpen) {
+        ctx.strokeStyle = 'rgba(72, 199, 142, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 6]);
+        ctx.strokeRect(barrier.x, barrier.y, barrier.w, barrier.h);
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = 'rgba(235, 87, 87, 0.35)';
+        ctx.fillRect(barrier.x, barrier.y, barrier.w, barrier.h);
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(barrier.x, barrier.y, barrier.w, barrier.h);
+      }
     }
 
     // Doors
@@ -286,7 +371,7 @@
   function drawObstaclesAndWalls() {
     const { COLORS } = GAME_CONFIG;
 
-    // Cover objects / crates
+    // Cover objects / static consoles
     for (const block of LEVEL_MAP.cover) {
       ctx.fillStyle = COLORS.coverFill;
       ctx.fillRect(block.x, block.y, block.w, block.h);
@@ -295,6 +380,25 @@
       ctx.strokeStyle = COLORS.coverBorder;
       ctx.lineWidth = 2;
       ctx.strokeRect(block.x, block.y, block.w, block.h);
+    }
+
+    // Movable crates (pushable mobile cover)
+    for (const crate of LEVEL_MAP.movableCrates) {
+      ctx.fillStyle = '#5c432b';
+      ctx.fillRect(crate.x, crate.y, crate.w, crate.h);
+      ctx.strokeStyle = '#c4935c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(crate.x, crate.y, crate.w, crate.h);
+
+      // Diagonal wooden brace
+      ctx.strokeStyle = 'rgba(196, 147, 92, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(crate.x + 4, crate.y + 4);
+      ctx.lineTo(crate.x + crate.w - 4, crate.y + crate.h - 4);
+      ctx.moveTo(crate.x + crate.w - 4, crate.y + 4);
+      ctx.lineTo(crate.x + 4, crate.y + crate.h - 4);
+      ctx.stroke();
     }
 
     // Walls
@@ -311,6 +415,13 @@
 
   function drawHudOverlay() {
     const { WIDTH, HEIGHT, COLORS } = GAME_CONFIG;
+
+    // Dim the arena when facility lights are turned off
+    const lightsOn = LEVEL_MAP.lightControls.every((c) => c.lightsOn);
+    if (!lightsOn) {
+      ctx.fillStyle = 'rgba(6, 10, 18, 0.42)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
 
     // Subtle ambient vignette around the arena
     const vignette = ctx.createRadialGradient(

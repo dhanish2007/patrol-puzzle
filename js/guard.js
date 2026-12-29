@@ -91,7 +91,7 @@ class Guard {
   }
 
   getOccluderRects(levelMap) {
-    const rects = [...levelMap.walls, ...levelMap.cover];
+    const rects = [...levelMap.walls, ...levelMap.cover, ...levelMap.movableCrates];
     for (const door of levelMap.doors) {
       if (!door.isOpen) {
         rects.push(door);
@@ -119,13 +119,22 @@ class Guard {
     };
   }
 
+  getEffectiveVisionRange(levelMap, player) {
+    const lightsOn = levelMap.lightControls.every((c) => c.lightsOn);
+    let range = lightsOn ? this.visionRange : this.visionRange * 0.62;
+    if (player && player.inShadow) {
+      range = Math.min(range, 42);
+    }
+    return range;
+  }
+
   canSeePlayer(player, levelMap) {
     const dx = player.x - this.x;
     const dy = player.y - this.y;
     const dist = Math.hypot(dx, dy);
 
-    // Shadow zones keep the player hidden unless a guard is right next to them
-    const effectiveRange = player.inShadow ? 42 : this.visionRange;
+    // Shadow zones and turned-off lights reduce effective detection range
+    const effectiveRange = this.getEffectiveVisionRange(levelMap, player);
     if (dist > effectiveRange) return false;
 
     let angleDiff = Math.atan2(dy, dx) - this.angle;
@@ -180,6 +189,7 @@ class Guard {
   drawVisionCone(ctx, levelMap) {
     const occluders = this.getOccluderRects(levelMap);
     const halfAngle = this.visionAngle / 2;
+    const displayRange = this.getEffectiveVisionRange(levelMap, null);
 
     ctx.save();
     ctx.beginPath();
@@ -188,13 +198,13 @@ class Guard {
     for (let i = 0; i <= this.visionRays; i++) {
       const t = i / this.visionRays;
       const rayAngle = this.angle - halfAngle + t * this.visionAngle;
-      const pt = this.castRay(rayAngle, this.visionRange, occluders);
+      const pt = this.castRay(rayAngle, displayRange, occluders);
       ctx.lineTo(pt.x, pt.y);
     }
 
     ctx.closePath();
 
-    const grad = ctx.createRadialGradient(this.x, this.y, 12, this.x, this.y, this.visionRange);
+    const grad = ctx.createRadialGradient(this.x, this.y, 12, this.x, this.y, displayRange);
     if (this.isAlerted) {
       grad.addColorStop(0, 'rgba(255, 77, 77, 0.45)');
       grad.addColorStop(1, 'rgba(255, 77, 77, 0.08)');

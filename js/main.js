@@ -432,6 +432,35 @@
     }
   }
 
+  function getTutorialHint() {
+    if (hasEscaped) return 'LEVEL 1 COMPLETE — You escaped undetected!';
+    if (isDetected) return 'Spotted! Press R to retry Level 1';
+
+    const distFromSpawn = Math.hypot(
+      player.x - LEVEL_MAP.spawn.x,
+      player.y - LEVEL_MAP.spawn.y
+    );
+    const barrierSwitch = LEVEL_MAP.switches.find((s) => s.id === 'sw-barrier');
+    const doorSwitch = LEVEL_MAP.switches.find((s) => s.id === 'sw-1');
+    const crateMoved = LEVEL_MAP.movableCrates.some(
+      (c) => Math.hypot(c.x - c.startX, c.y - c.startY) > 12
+    );
+
+    if (distFromSpawn < 36) {
+      return 'Step 1/5: Use W, A, S, D to move';
+    }
+    if (barrierSwitch && !barrierSwitch.activated) {
+      return 'Step 2/5: Step on the BARRIER switch (or press E) to open the path';
+    }
+    if (!crateMoved) {
+      return 'Step 3/5: Push a wooden crate to block & reroute the guard';
+    }
+    if (doorSwitch && !doorSwitch.activated) {
+      return 'Step 4/5: Sneak past the guards to hit the DOOR switch';
+    }
+    return 'Step 5/5: Slip past the east guard and reach the EXIT';
+  }
+
   function drawHudOverlay() {
     const { WIDTH, HEIGHT, COLORS } = GAME_CONFIG;
 
@@ -504,6 +533,20 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(label, WIDTH / 2, 49);
     }
+
+    // Level 1 guided tutorial bar (bottom-center)
+    const hint = getTutorialHint();
+    ctx.fillStyle = 'rgba(11, 14, 20, 0.84)';
+    ctx.fillRect(WIDTH / 2 - 255, HEIGHT - 54, 510, 26);
+    ctx.strokeStyle = 'rgba(86, 204, 242, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(WIDTH / 2 - 255, HEIGHT - 54, 510, 26);
+
+    ctx.fillStyle = '#d7e2f2';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hint, WIDTH / 2, HEIGHT - 41);
 
     // Resolution badge
     ctx.fillStyle = COLORS.textMuted;

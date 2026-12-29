@@ -22,10 +22,12 @@ const LEVEL_MAP = {
     { x: 736, y: 396, w: 120, h: 120 },
   ],
 
-  // Guard patrol areas and waypoint paths
+  // Guard patrol areas and waypoint paths (tuned for easy-medium tutorial pacing)
   patrolAreas: [
     {
       id: 'west-corridor',
+      speed: 72,
+      waitDuration: 0.9,
       zone: { x: 260, y: 60, w: 196, h: 420 },
       waypoints: [
         { x: 296, y: 100 },
@@ -36,6 +38,8 @@ const LEVEL_MAP = {
     },
     {
       id: 'east-hall',
+      speed: 68,
+      waitDuration: 1.0,
       zone: { x: 520, y: 156, w: 164, h: 228 },
       waypoints: [
         { x: 560, y: 184 },

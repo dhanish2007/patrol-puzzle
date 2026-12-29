@@ -1,5 +1,6 @@
 // Single-screen environment layout defined in fixed logical coordinates (960x540).
 const LEVEL_MAP = {
+  timeLimit: 90, // seconds
   // Player starting position
   spawn: { x: 84, y: 270, radius: 18 },
 
@@ -155,6 +156,7 @@ const LEVEL_MAP = {
 
 // Level 2 — Increased difficulty with 3 guards, 3 switches, 2 doors, 2 barriers, 3 movable crates, and 2 light controls.
 const LEVEL_2_MAP = {
+  timeLimit: 120, // seconds
   interactionLimit: 6, // strict cap on switch / light-control interactions
   spawn: { x: 68, y: 462, radius: 18 },
   exit: { x: 868, y: 42, w: 60, h: 84 },

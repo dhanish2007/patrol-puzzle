@@ -78,6 +78,11 @@
 
   let isDetected = false;
   let hasEscaped = false;
+  let isTimeUp = false;
+  let wasDetectedThisLevel = false;
+  let timeRemaining = activeMap.timeLimit ?? 90;
+  let score = 0;
+  let lastScoreGain = 0;
   let interactionsLeft = activeMap.interactionLimit ?? Infinity;
   let lastTime = 0;
   let lastEnvSignature = Pathfinding.getEnvironmentSignature(activeMap);
@@ -98,6 +103,9 @@
 
     isDetected = false;
     hasEscaped = false;
+    isTimeUp = false;
+    wasDetectedThisLevel = false;
+    timeRemaining = activeMap.timeLimit ?? 90;
     interactionsLeft = activeMap.interactionLimit ?? Infinity;
 
     for (const sw of activeMap.switches) {
@@ -207,7 +215,13 @@
   });
 
   function update(dt) {
-    if (isDetected || hasEscaped) {
+    if (isDetected || hasEscaped || isTimeUp) {
+      return;
+    }
+
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    if (timeRemaining <= 0) {
+      isTimeUp = true;
       return;
     }
 
@@ -240,6 +254,10 @@
       player.y <= exit.y + exit.h
     ) {
       hasEscaped = true;
+      const speedBonus = Math.round(timeRemaining) * 10;
+      const stealthBonus = wasDetectedThisLevel ? 0 : 300;
+      lastScoreGain = 500 + speedBonus + stealthBonus;
+      score += lastScoreGain;
       showVictoryScreen();
     }
 
@@ -257,6 +275,7 @@
       guard.update(dt, player, activeMap);
       if (guard.isAlerted) {
         isDetected = true;
+        wasDetectedThisLevel = true;
       }
     }
   }
@@ -553,6 +572,20 @@
     return 'Step 5/5: Slip past the east guard and reach the EXIT';
   }
 
+  function drawHudBadge(x, y, w, label, color) {
+    ctx.fillStyle = 'rgba(11, 14, 20, 0.86)';
+    ctx.fillRect(x, y, w, 28);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, 28);
+
+    ctx.fillStyle = color;
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w / 2, y + 14);
+  }
+
   function drawHudOverlay() {
     const { WIDTH, HEIGHT, COLORS } = GAME_CONFIG;
 
@@ -577,9 +610,11 @@
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Stealth status indicator (top-left)
+    // Guard detection status
     const statusText = hasEscaped
       ? 'ESCAPED'
+      : isTimeUp
+      ? 'TIME UP'
       : isDetected
       ? 'DETECTED'
       : player.inShadow
@@ -587,56 +622,39 @@
       : 'EXPOSED';
     const statusColor = hasEscaped
       ? '#48c78e'
-      : isDetected
+      : isDetected || isTimeUp
       ? '#ff5c5c'
       : player.inShadow
       ? '#56ccf2'
       : '#f5c542';
 
-    ctx.fillStyle = 'rgba(11, 14, 20, 0.8)';
-    ctx.fillRect(32, 32, 108, 28);
-    ctx.strokeStyle = statusColor;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(32, 32, 108, 28);
+    const timeColor =
+      timeRemaining <= 10 ? '#ff5c5c' : timeRemaining <= 25 ? '#f5c542' : '#d7e2f2';
+    const capText = Number.isFinite(activeMap.interactionLimit)
+      ? `CHANGES: ${interactionsLeft}/${activeMap.interactionLimit}`
+      : 'CHANGES: ∞';
+    const capColor =
+      Number.isFinite(activeMap.interactionLimit) && interactionsLeft === 0
+        ? '#ff5c5c'
+        : Number.isFinite(activeMap.interactionLimit) && interactionsLeft <= 2
+        ? '#f5c542'
+        : '#56ccf2';
 
-    ctx.fillStyle = statusColor;
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(statusText, 86, 46);
+    // Top HUD bar: Level | Status | Time | Score | Resources
+    drawHudBadge(32, 32, 76, `LVL ${currentLevel}`, '#a3b3cc');
+    drawHudBadge(116, 32, 100, statusText, statusColor);
+    drawHudBadge(WIDTH - 418, 32, 104, `TIME: ${Math.ceil(timeRemaining)}s`, timeColor);
+    drawHudBadge(WIDTH - 306, 32, 128, `SCORE: ${score}`, '#f5c542');
+    drawHudBadge(WIDTH - 170, 32, 138, capText, capColor);
 
-    // Remaining interaction resource cap HUD (top-right, shown in levels with a limit)
-    if (Number.isFinite(activeMap.interactionLimit)) {
-      const capColor =
-        interactionsLeft === 0
-          ? '#ff5c5c'
-          : interactionsLeft <= 2
-          ? '#f5c542'
-          : '#56ccf2';
-
-      ctx.fillStyle = 'rgba(11, 14, 20, 0.84)';
-      ctx.fillRect(WIDTH - 190, 32, 158, 28);
-      ctx.strokeStyle = capColor;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(WIDTH - 190, 32, 158, 28);
-
-      ctx.fillStyle = capColor;
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(
-        `CHANGES: ${interactionsLeft} / ${activeMap.interactionLimit}`,
-        WIDTH - 111,
-        46
-      );
-    }
-
-    // Detection / Escape banner
-    if (isDetected || hasEscaped) {
+    // Detection / Time Up / Escape banner
+    if (isDetected || hasEscaped || isTimeUp) {
       const bg = hasEscaped ? 'rgba(46, 160, 106, 0.92)' : 'rgba(224, 62, 62, 0.9)';
       const border = hasEscaped ? '#8ef0c0' : '#ff9e9e';
       const label = hasEscaped
-        ? 'ESCAPED! Press R to play again'
+        ? `ESCAPED! +${lastScoreGain} pts`
+        : isTimeUp
+        ? 'TIME UP! Press R to retry'
         : 'DETECTED! Press R to reset';
 
       ctx.fillStyle = bg;

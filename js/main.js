@@ -38,18 +38,65 @@
   });
 
   let isDetected = false;
+  let hasEscaped = false;
   let lastTime = 0;
 
+  function resetGame() {
+    player.x = LEVEL_MAP.spawn.x;
+    player.y = LEVEL_MAP.spawn.y;
+    player.inShadow = false;
+    isDetected = false;
+    hasEscaped = false;
+
+    for (const sw of LEVEL_MAP.switches) {
+      sw.activated = false;
+    }
+    for (const door of LEVEL_MAP.doors) {
+      door.isOpen = false;
+    }
+    for (const guard of guards) {
+      guard.isAlerted = false;
+    }
+  }
+
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyR' && isDetected) {
-      player.x = LEVEL_MAP.spawn.x;
-      player.y = LEVEL_MAP.spawn.y;
-      isDetected = false;
+    if (e.code === 'KeyR' && (isDetected || hasEscaped)) {
+      resetGame();
     }
   });
 
   function update(dt) {
+    if (isDetected || hasEscaped) {
+      return;
+    }
+
     player.update(dt, pressedKeys, LEVEL_MAP);
+
+    // Activate switches when the player walks over them
+    for (const sw of LEVEL_MAP.switches) {
+      if (!sw.activated) {
+        const dist = Math.hypot(player.x - sw.x, player.y - sw.y);
+        if (dist <= sw.radius + player.radius) {
+          sw.activated = true;
+          const door = LEVEL_MAP.doors.find((d) => d.id === sw.targetDoorId);
+          if (door) {
+            door.isOpen = true;
+          }
+        }
+      }
+    }
+
+    // Check if the player reached the exit
+    const { exit } = LEVEL_MAP;
+    if (
+      player.x >= exit.x &&
+      player.x <= exit.x + exit.w &&
+      player.y >= exit.y &&
+      player.y <= exit.y + exit.h
+    ) {
+      hasEscaped = true;
+    }
+
     isDetected = false;
     for (const guard of guards) {
       guard.update(dt, player, LEVEL_MAP);
@@ -279,19 +326,53 @@
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Detection status banner
-    if (isDetected) {
-      ctx.fillStyle = 'rgba(224, 62, 62, 0.9)';
-      ctx.fillRect(WIDTH / 2 - 110, 32, 220, 34);
-      ctx.strokeStyle = '#ff9e9e';
+    // Stealth status indicator (top-left)
+    const statusText = hasEscaped
+      ? 'ESCAPED'
+      : isDetected
+      ? 'DETECTED'
+      : player.inShadow
+      ? 'HIDDEN'
+      : 'EXPOSED';
+    const statusColor = hasEscaped
+      ? '#48c78e'
+      : isDetected
+      ? '#ff5c5c'
+      : player.inShadow
+      ? '#56ccf2'
+      : '#f5c542';
+
+    ctx.fillStyle = 'rgba(11, 14, 20, 0.8)';
+    ctx.fillRect(32, 32, 108, 28);
+    ctx.strokeStyle = statusColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(32, 32, 108, 28);
+
+    ctx.fillStyle = statusColor;
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(statusText, 86, 46);
+
+    // Detection / Escape banner
+    if (isDetected || hasEscaped) {
+      const bg = hasEscaped ? 'rgba(46, 160, 106, 0.92)' : 'rgba(224, 62, 62, 0.9)';
+      const border = hasEscaped ? '#8ef0c0' : '#ff9e9e';
+      const label = hasEscaped
+        ? 'ESCAPED! Press R to play again'
+        : 'DETECTED! Press R to reset';
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(WIDTH / 2 - 125, 32, 250, 34);
+      ctx.strokeStyle = border;
       ctx.lineWidth = 2;
-      ctx.strokeRect(WIDTH / 2 - 110, 32, 220, 34);
+      ctx.strokeRect(WIDTH / 2 - 125, 32, 250, 34);
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('DETECTED! Press R to reset', WIDTH / 2, 49);
+      ctx.fillText(label, WIDTH / 2, 49);
     }
 
     // Resolution badge

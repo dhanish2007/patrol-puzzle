@@ -124,7 +124,9 @@ class Guard {
     const dy = player.y - this.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist > this.visionRange) return false;
+    // Shadow zones keep the player hidden unless a guard is right next to them
+    const effectiveRange = player.inShadow ? 42 : this.visionRange;
+    if (dist > effectiveRange) return false;
 
     let angleDiff = Math.atan2(dy, dx) - this.angle;
     while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;

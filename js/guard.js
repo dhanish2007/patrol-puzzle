@@ -16,6 +16,12 @@ class Guard {
     this.walkTime = 0;
     this.isMoving = false;
 
+    // Vision cone settings
+    this.visionRange = options.visionRange || 165;
+    this.visionAngle = options.visionAngle || Math.PI / 3; // 60° cone
+    this.visionRays = 28;
+    this.isAlerted = false;
+
     if (waypoints.length > 1) {
       this.angle = Math.atan2(waypoints[1].y - waypoints[0].y, waypoints[1].x - waypoints[0].x);
       this.targetAngle = this.angle;
@@ -52,41 +58,156 @@ class Guard {
     }
   }
 
-  update(dt) {
-    if (!this.waypoints || this.waypoints.length < 2) {
-      this.isMoving = false;
-      return;
+  // Returns ray hit distance in [0, maxDist] against an AABB, or maxDist if no hit.
+  intersectRayRect(ox, oy, dx, dy, rect, maxDist) {
+    let tmin = 0;
+    let tmax = maxDist;
+
+    if (Math.abs(dx) < 1e-8) {
+      if (ox < rect.x || ox > rect.x + rect.w) return maxDist;
+    } else {
+      const invD = 1 / dx;
+      let t1 = (rect.x - ox) * invD;
+      let t2 = (rect.x + rect.w - ox) * invD;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return maxDist;
     }
 
-    if (this.waitTimer > 0) {
+    if (Math.abs(dy) < 1e-8) {
+      if (oy < rect.y || oy > rect.y + rect.h) return maxDist;
+    } else {
+      const invD = 1 / dy;
+      let t1 = (rect.y - oy) * invD;
+      let t2 = (rect.y + rect.h - oy) * invD;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return maxDist;
+    }
+
+    return tmin >= 0 ? tmin : maxDist;
+  }
+
+  getOccluderRects(levelMap) {
+    const rects = [...levelMap.walls, ...levelMap.cover];
+    for (const door of levelMap.doors) {
+      if (!door.isOpen) {
+        rects.push(door);
+      }
+    }
+    return rects;
+  }
+
+  castRay(rayAngle, maxDist, occluders) {
+    const dx = Math.cos(rayAngle);
+    const dy = Math.sin(rayAngle);
+    let closest = maxDist;
+
+    for (const rect of occluders) {
+      const d = this.intersectRayRect(this.x, this.y, dx, dy, rect, closest);
+      if (d < closest) {
+        closest = d;
+      }
+    }
+
+    return {
+      x: this.x + dx * closest,
+      y: this.y + dy * closest,
+      dist: closest,
+    };
+  }
+
+  canSeePlayer(player, levelMap) {
+    const dx = player.x - this.x;
+    const dy = player.y - this.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > this.visionRange) return false;
+
+    let angleDiff = Math.atan2(dy, dx) - this.angle;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+    if (Math.abs(angleDiff) > this.visionAngle / 2) return false;
+
+    const occluders = this.getOccluderRects(levelMap);
+    const hit = this.castRay(Math.atan2(dy, dx), dist, occluders);
+
+    // Line of sight is clear if nothing blocks before the player
+    return hit.dist >= dist - 2;
+  }
+
+  update(dt, player, levelMap) {
+    if (!this.waypoints || this.waypoints.length < 2) {
+      this.isMoving = false;
+    } else if (this.waitTimer > 0) {
       this.waitTimer -= dt;
       this.rotateTowardTarget(dt);
       this.isMoving = false;
-      return;
+    } else {
+      const target = this.waypoints[this.waypointIndex];
+      const dx = target.x - this.x;
+      const dy = target.y - this.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist <= 3) {
+        this.x = target.x;
+        this.y = target.y;
+        this.advanceWaypoint();
+        this.waitTimer = this.waitDuration;
+        this.isMoving = false;
+      } else {
+        this.isMoving = true;
+        this.targetAngle = Math.atan2(dy, dx);
+        this.rotateTowardTarget(dt);
+
+        const step = Math.min(this.speed * dt, dist);
+        this.x += (dx / dist) * step;
+        this.y += (dy / dist) * step;
+        this.walkTime += dt * 8;
+      }
     }
 
-    const target = this.waypoints[this.waypointIndex];
-    const dx = target.x - this.x;
-    const dy = target.y - this.y;
-    const dist = Math.hypot(dx, dy);
+    if (player && levelMap) {
+      this.isAlerted = this.canSeePlayer(player, levelMap);
+    }
+  }
 
-    if (dist <= 3) {
-      this.x = target.x;
-      this.y = target.y;
-      this.advanceWaypoint();
-      this.waitTimer = this.waitDuration;
-      this.isMoving = false;
-      return;
+  drawVisionCone(ctx, levelMap) {
+    const occluders = this.getOccluderRects(levelMap);
+    const halfAngle = this.visionAngle / 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y);
+
+    for (let i = 0; i <= this.visionRays; i++) {
+      const t = i / this.visionRays;
+      const rayAngle = this.angle - halfAngle + t * this.visionAngle;
+      const pt = this.castRay(rayAngle, this.visionRange, occluders);
+      ctx.lineTo(pt.x, pt.y);
     }
 
-    this.isMoving = true;
-    this.targetAngle = Math.atan2(dy, dx);
-    this.rotateTowardTarget(dt);
+    ctx.closePath();
 
-    const step = Math.min(this.speed * dt, dist);
-    this.x += (dx / dist) * step;
-    this.y += (dy / dist) * step;
-    this.walkTime += dt * 8;
+    const grad = ctx.createRadialGradient(this.x, this.y, 12, this.x, this.y, this.visionRange);
+    if (this.isAlerted) {
+      grad.addColorStop(0, 'rgba(255, 77, 77, 0.45)');
+      grad.addColorStop(1, 'rgba(255, 77, 77, 0.08)');
+      ctx.strokeStyle = 'rgba(255, 99, 99, 0.75)';
+    } else {
+      grad.addColorStop(0, 'rgba(245, 197, 66, 0.28)');
+      grad.addColorStop(1, 'rgba(245, 197, 66, 0.04)');
+      ctx.strokeStyle = 'rgba(245, 197, 66, 0.35)';
+    }
+
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
   }
 
   draw(ctx) {
@@ -106,7 +227,7 @@ class Guard {
 
     // Armored shoulders / uniform
     ctx.fillStyle = '#4a252c';
-    ctx.strokeStyle = '#eb5757';
+    ctx.strokeStyle = this.isAlerted ? '#ff4d4d' : '#eb5757';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(-2, bob * 0.3, 10, 12, 0, 0, Math.PI * 2);
@@ -120,7 +241,7 @@ class Guard {
     ctx.fill();
 
     // Guard visor (facing forward)
-    ctx.fillStyle = '#ff6b6b';
+    ctx.fillStyle = this.isAlerted ? '#ff3b3b' : '#ff6b6b';
     ctx.beginPath();
     ctx.roundRect(3, -4.5, 4.5, 9, 2);
     ctx.fill();

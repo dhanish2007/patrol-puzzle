@@ -37,12 +37,25 @@
     pressedKeys.clear();
   });
 
+  let isDetected = false;
   let lastTime = 0;
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyR' && isDetected) {
+      player.x = LEVEL_MAP.spawn.x;
+      player.y = LEVEL_MAP.spawn.y;
+      isDetected = false;
+    }
+  });
 
   function update(dt) {
     player.update(dt, pressedKeys, LEVEL_MAP);
+    isDetected = false;
     for (const guard of guards) {
-      guard.update(dt);
+      guard.update(dt, player, LEVEL_MAP);
+      if (guard.isAlerted) {
+        isDetected = true;
+      }
     }
   }
 
@@ -266,6 +279,21 @@
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
+    // Detection status banner
+    if (isDetected) {
+      ctx.fillStyle = 'rgba(224, 62, 62, 0.9)';
+      ctx.fillRect(WIDTH / 2 - 110, 32, 220, 34);
+      ctx.strokeStyle = '#ff9e9e';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(WIDTH / 2 - 110, 32, 220, 34);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DETECTED! Press R to reset', WIDTH / 2, 49);
+    }
+
     // Resolution badge
     ctx.fillStyle = COLORS.textMuted;
     ctx.font = '11px system-ui, sans-serif';
@@ -279,6 +307,9 @@
     drawPatrolAreas();
     drawSwitchesAndDoors();
     drawSpawnAndExit();
+    for (const guard of guards) {
+      guard.drawVisionCone(ctx, LEVEL_MAP);
+    }
     drawObstaclesAndWalls();
     for (const guard of guards) {
       guard.draw(ctx);
